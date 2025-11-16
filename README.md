@@ -1,6 +1,6 @@
 # kernel module playground
 
-explore and play with kernel modules
+explore and play with linux kernel modules
 
 ## setup
 

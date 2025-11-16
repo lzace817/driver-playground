@@ -1,0 +1,32 @@
+#!/bin/bash
+
+# TODO(proto): add remote-run to path
+
+set -e
+
+source env.sh
+
+COLOR="\033[1;33m"
+RESET="\033[0m"
+DIR="/tmp/software/driver"
+TARGET_OUTPUT="target-output"
+
+if [[ $# -lt 1 ]]; then
+    echo "[ERROR] not enougth arguments"
+    echo "usage: $0 \$path_to_script"
+    exit 1
+fi
+
+command=$1
+
+TARGET="${SSH_REM}"
+
+echo ""
+echo -e "${COLOR}Enviando arquivos para o target${RESET}"
+rsync -av --mkpath --exclude-from='.rsyncignore' ./ ${TARGET}:${DIR}
+echo ""
+echo -e "${COLOR}Rondando script de trabalho${RESET}"
+ssh -t ${TARGET} "cd ${DIR} && mkdir -p ${TARGET_OUTPUT} && ${command}"
+#TODO: rsync to get from target the output
+echo -e "${COLOR}Baixando resultados${RESET}"
+# rsync -a ${TARGET}:${DIR}/${TARGET_OUTPUT}/ ${TARGET_OUTPUT}/

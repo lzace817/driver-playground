@@ -1,0 +1,4 @@
+/.rsyncignore
+/env.sh
+/remote-run
+/.git

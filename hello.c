@@ -1,28 +1,9 @@
 /**
-    add a char device to the system using the struct preppared earlier
-    it seems straight foward, but we musk keep in mind that this is
-    when we are open to the public. After cdev_add returns, our callbacks
-    will be requested at any moment. Should keep aware about race conditions.
-
-    # tests
-    ``` bash
-    sudo insmod hello.ko
-    cat /proc/devices | grep hello
-    sudo mknod bashful c $major 0
-    sudo cat ./bashful
-    ```
-
-    switch EINVAL -> EPERM on hello_open and test again
-    ``` bash
-    sudo rmmod hello
-    sudo insmod hello.ko
-    sudo cat ./bashful
-    sudo rmmod hello
-    ```
+    some refactoring
  */
 #include <linux/module.h>
 #include <linux/kernel.h>
-#include <linux/cdev.h> // cdev_add cdev_del
+#include <linux/cdev.h>
 #include <linux/fs.h>
 
 #define DEVICE_NAME "hello"
@@ -39,7 +20,7 @@ static ssize_t hello_write(struct file *filp, const char *buffer, size_t length,
 
 static int hello_open(struct inode *inode, struct file *file)
 {
-    return -EINVAL; // experiment with -EPERM
+    return -EINVAL;
 }
 
 static int hello_release(struct inode *inode, struct file *file)
@@ -55,33 +36,29 @@ static const struct file_operations hello_ops = {
     .release = hello_release,
 };
 
+typedef struct {
+    dev_t       device_no;
+    int         major_no;
+    struct cdev cdev;
+} Hello_Dev;
 
-dev_t device;
-int major_no;
-struct cdev hello_dev;
+Hello_Dev dev0;
+
 static int __init my_init(void)
 {
-    int res = alloc_chrdev_region(&device, 0, 4, DEVICE_NAME);
+    int res = alloc_chrdev_region(&dev0.device_no, 0, 4, DEVICE_NAME);
     if(res < 0) {
         printk(KERN_DEBUG DEVICE_NAME ": could not alloc chrdev\n");
         return res;
     }
 
-    major_no = MAJOR(device);
-    printk(KERN_DEBUG DEVICE_NAME ": allocated major number: %d\n", major_no);
+    dev0.major_no = MAJOR(dev0.device_no);
+    printk(KERN_DEBUG DEVICE_NAME ": allocated major number: %d\n", dev0.major_no);
 
-    cdev_init(&hello_dev, &hello_ops);
-    hello_dev.owner = THIS_MODULE;
+    cdev_init(&dev0.cdev, &hello_ops);
+    dev0.cdev.owner = THIS_MODULE;
 
-    /*
-    int cdev_add(
-        struct cdev *p,
-        dev_t dev,
-        unsigned count
-    );
-    */
-
-    res = cdev_add(&hello_dev, device, 1);
+    res = cdev_add(&dev0.cdev, dev0.device_no, 1);
     if(res < 0) {
         printk(KERN_DEBUG DEVICE_NAME ": could not add cdev\n");
         return res;
@@ -91,13 +68,8 @@ static int __init my_init(void)
 
 static void __exit my_exit(void)
 {
-    /*
-    void cdev_del(
-        struct cdev *p
-    );
-    */
-    cdev_del(&hello_dev);
-    unregister_chrdev_region(device, 4);
+    cdev_del(&dev0.cdev);
+    unregister_chrdev_region(dev0.device_no, 4);
     printk(KERN_DEBUG DEVICE_NAME ": free chrdev number\n");
     return;
 }
